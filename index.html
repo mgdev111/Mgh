@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>التقاط سيلفي تلقائي</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #f0f2f5;
+        }
+        h2 {
+            color: #333;
+        }
+        /* إخفاء الفيديو الأصلي إذا كنت تريد إظهار الصورة الملتقطة فقط */
+        #video {
+            width: 300px;
+            border-radius: 10px;
+            display: none;
+        }
+        #photo {
+            width: 320px;
+            max-width: 90%;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            border: 3px solid #007bff;
+            margin-top: 15px;
+        }
+        #status {
+            font-size: 18px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+
+    <h2></h2>
+    <p id="status">..</p>
+
+    <!-- عنصر الفيديو لتشغيل البث من الكاميرا -->
+    <video id="video" autoplay playsinline></video>
+
+    <!-- عنصر الكانفاس الداخلي المستخدم في أخذ لقطة من الفيديو -->
+    <canvas id="canvas" style="display: none;"></canvas>
+
+    <!-- عنصر الصورة لعرض السيلفي الملتقط -->
+    <img id="photo" alt="صورتك ستظهر هنا" style="display: none;">
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const photo = document.getElementById('photo');
+        const statusText = document.getElementById('status');
+
+        async function startCameraAndCapture() {
+            try {
+                // 1. طلب الوصول للكاميرا الأمامية
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: "user" }, // الكاميرا الأمامية
+                    audio: false
+                });
+
+                video.srcObject = stream;
+
+                // 2. الانتظار حتى يبدأ الفيديو في العمل
+                video.onloadedmetadata = () => {
+                    video.play();
+                    statusText.innerText = "..";
+
+                    // ننتظر ثانية واحدة بعد فتح الكاميرا لضبط الإضاءة والفوكس
+                    setTimeout(() => {
+                        takeSnapshot(stream);
+                    }, 1000);
+                };
+
+            } catch (err) {
+                console.error("خطأ في الوصول للكاميرا:", err);
+                statusText.innerText = "تم رفض إذن الكاميرا أو لا يوجد كاميرا متوفرة.";
+            }
+        }
+
+        function takeSnapshot(stream) {
+            // ضبط أبعاد الـ Canvas على نفس أبعاد الفيديو
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+
+            // رسم الفريم الحالي من الفيديو على الـ Canvas
+            const context = canvas.getContext('2d');
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // تحويل الرسمة إلى صورة بصيغة Base64
+            const dataUrl = canvas.toDataURL('image/png');
+
+            // عرض الصورة الملتقطة في صفحة الويب
+            photo.src = dataUrl;
+            photo.style.display = "block";
+            statusText.innerText = "";
+
+            // 3. إيقاف الكاميرا بعد التقاط الصورة لتوفير الطاقة
+            stream.getTracks().forEach(track => track.stop());
+        }
+
+        // تشغيل الدالة فور فتح الصفحة
+        window.addEventListener('DOMContentLoaded', startCameraAndCapture);
+    </script>
+</body>
+</html>
